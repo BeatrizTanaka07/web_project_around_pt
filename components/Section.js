@@ -6,11 +6,11 @@ export default class Section {
   }
 
   addItem(element) {
-    this._container.prepend(element);
+    this._container.append(element);
   }
 
   renderItems() {
-    this._items.forEach((item) => {
+    [...this._items].reverse().forEach((item) => {
       const element = this._renderer(item);
       this.addItem(element);
     });

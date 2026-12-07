@@ -37,13 +37,41 @@
   max-width: 373px;
 }
 
+.profile__image-wrapper {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  overflow: hidden;
+  position: relative;
+  display: inline-block;
+  margin-right: 29px;
+}
+
 .profile__image {
   width: 120px;
   height: 120px;
   border-radius: 50%;
   object-fit: cover;
   background-position: center;
-  margin-right: 29px;
+}
+
+.profile__image-hover {
+  width: 26px;
+  height: 26px;
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+.profile__image-wrapper:hover .profile__image {
+  opacity: 0.6;
+}
+
+.profile__image-wrapper:hover .profile__image-hover {
+  display: block;
 }
 
 .profile__add-button {

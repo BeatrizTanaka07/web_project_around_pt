@@ -38,6 +38,8 @@ class FormValidator {
       this.config.submitButtonSelector,
     );
 
+    this._toggleButtonState(inputs, saveButton);
+
     inputs.forEach((input) => {
       input.addEventListener("input", () => {
         if (!input.validity.valid) {
@@ -61,6 +63,14 @@ function resetFormValidation(formElement, config) {
     errorElement.classList.remove(config.errorClass);
     input.value = "";
   });
+
+  const saveButton = formElement.querySelector(config.submitButtonSelector);
+  const hasInvalidInput = Array.from(inputs).some(
+    (input) => !input.validity.valid,
+  );
+
+  saveButton.disabled = hasInvalidInput;
+  saveButton.classList.toggle(config.inactiveButtonClass, hasInvalidInput);
 }
 
 export { FormValidator, resetFormValidation };

@@ -1,39 +1,14 @@
-import { Card } from "../components/Card.js";
+import api from "../components/Api.js";
+import Card from "../components/Card.js";
 import {
   FormValidator,
   resetFormValidation,
 } from "../components/FormValidator.js";
+import PopupWithConfirmation from "../components/PopupWithConfirmation.js";
 import PopupWithForm from "../components/PopupWithForm.js";
 import PopupWithImage from "../components/PopupWithImage.js";
 import Section from "../components/Section.js";
 import UserInfo from "../components/UserInfo.js";
-
-const initialCards = [
-  {
-    name: "Vale de Yosemite",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_yosemite.jpg",
-  },
-  {
-    name: "Lago Louise",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_lake-louise.jpg",
-  },
-  {
-    name: "Montanhas Carecas",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_bald-mountains.jpg",
-  },
-  {
-    name: "Latemar",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_latemar.jpg",
-  },
-  {
-    name: "Parque Nacional Vanoise",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_vanoise.jpg",
-  },
-  {
-    name: "Lago di Braies",
-    link: "https://practicum-content.s3.us-west-1.amazonaws.com/web-code/moved_lago.jpg",
-  },
-];
 
 const config = {
   inputSelector: ".popup__input",
@@ -43,29 +18,81 @@ const config = {
   inactiveButtonClass: "popup__button_disabled",
 };
 
+api
+  .getApiUserInfo()
+  .then((result) => {
+    userInfo.setUserInfo(result);
+    document.querySelector(".profile__image").src = result.avatar;
+  })
+  .catch((err) => {
+    console.error(err);
+  });
+
+let cardSection;
+
+api
+  .getInitialCards()
+  .then((result) => {
+    cardSection = new Section(
+      {
+        items: result,
+        renderer: renderCard,
+      },
+      ".cards__list",
+    );
+    cardSection.renderItems();
+  })
+  .catch((err) => {
+    console.error(err);
+  });
+
 // Edit Profile Modal
 
 const userInfo = new UserInfo({
   nameSelector: ".profile__title",
-  jobSelector: ".profile__description",
+  descSelector: ".profile__description",
 });
 
 const editProfilePopup = document.querySelector("#edit-popup");
-const modalTitle = editProfilePopup.querySelector(
-  ".popup__input.popup__input_type_name",
-);
-const modalDescription = editProfilePopup.querySelector(
-  ".popup__input.popup__input_type_description",
-);
+const editProfileInput = {
+  name: editProfilePopup.querySelector(".popup__input.popup__input_type_name"),
+  about: editProfilePopup.querySelector(
+    ".popup__input.popup__input_type_description",
+  ),
+};
 
 function sendEditProfileForm() {
-  userInfo.setUserInfo({
-    name: modalTitle.value,
-    job: modalDescription.value,
-  });
+  const editProfileInputValues = {
+    name: editProfileInput.name.value,
+    about: editProfileInput.about.value,
+  };
+
+  editProfileForm.renderLoading(true);
+
+  return api
+    .patchProfileEdit(editProfileInputValues)
+    .then((result) => {
+      userInfo.setUserInfo({
+        name: result.name,
+        about: result.about,
+      });
+    })
+    .then(() => {
+      this.close();
+    })
+    .catch((err) => {
+      console.error(err);
+    })
+    .finally(() => {
+      editProfileForm.renderLoading(false);
+    });
 }
 
-const editProfileForm = new PopupWithForm(sendEditProfileForm, "#edit-popup");
+const editProfileForm = new PopupWithForm(
+  sendEditProfileForm,
+  "#edit-popup",
+  config.submitButtonSelector,
+);
 
 editProfileForm.setEventListeners();
 
@@ -73,8 +100,8 @@ function openEditProfile() {
   resetFormValidation(editProfileForm._form, config);
 
   const userData = userInfo.getUserInfo();
-  modalTitle.value = userData.name;
-  modalDescription.value = userData.job;
+  editProfileInput.name.value = userData.name;
+  editProfileInput.about.value = userData.about;
 
   editProfileForm.open();
 }
@@ -88,31 +115,68 @@ editProfileBtn.addEventListener("click", function () {
 // Card rendering
 
 function renderCard(item) {
-  const card = new Card(item.name, item.link, "#card-template", () => {
-    cardImagePopup.open(item.name, item.link);
-  });
+  const card = new Card(
+    item.name,
+    item.link,
+    item._id,
+    "#card-template",
+    () => {
+      cardImagePopup.open(item.name, item.link);
+    },
+    ({ isLiked, _id, likeButton }) => {
+      const request = isLiked ? api.unlikeCard(_id) : api.likeCard(_id);
 
-  const cardEl = card.getCardElement();
+      request
+        .then((result) => {
+          likeButton.classList.toggle(
+            "card__like-button_is-active",
+            result.isLiked,
+          );
+        })
+        .catch((err) => {
+          console.error(err);
+        });
+    },
+    (_id, cardElement) => {
+      confirmationPopup._cardId = _id;
+      confirmationPopup._cardElement = cardElement;
+      confirmationPopup.open();
+    },
+    item.isLiked,
+  );
 
-  return cardEl;
+  return card.getCardElement();
 }
-
-const initialCardsRendering = new Section(
-  { items: initialCards, renderer: renderCard },
-  ".cards__list",
-);
-
-initialCardsRendering.renderItems();
 
 // New Card Modal
 
 function sendCardForm(inputValues) {
-  initialCardsRendering.addItem(
-    renderCard({ name: inputValues["place-name"], link: inputValues["link"] }),
-  );
+  newCardForm.renderLoading(true);
+
+  return api
+    .getNewCard({
+      name: inputValues["place-name"],
+      link: inputValues["link"],
+    })
+    .then((result) => {
+      cardSection.addItem(renderCard(result));
+    })
+    .then(() => {
+      this.close();
+    })
+    .catch((err) => {
+      console.error(err);
+    })
+    .finally(() => {
+      newCardForm.renderLoading(false);
+    });
 }
 
-const newCardForm = new PopupWithForm(sendCardForm, "#new-card-popup");
+const newCardForm = new PopupWithForm(
+  sendCardForm,
+  "#new-card-popup",
+  config.submitButtonSelector,
+);
 
 newCardForm.setEventListeners();
 
@@ -139,3 +203,64 @@ forms.forEach((form) => {
   const formValidator = new FormValidator(config, form);
   formValidator.setEventListeners();
 });
+
+// Confirmation Popup
+
+function sendConfirmation(cardId, cardElement) {
+  api
+    .deleteCard(cardId)
+    .then(() => {
+      confirmationPopup.close();
+      cardElement.remove();
+    })
+    .catch((err) => {
+      console.error(err);
+    });
+}
+
+const confirmationPopup = new PopupWithConfirmation(
+  sendConfirmation,
+  "#confirmation-popup",
+);
+
+confirmationPopup.setEventListeners();
+
+// Change Profile Picture Popup
+
+const avatar = document.querySelector(".profile__image");
+
+function sendAvatarPicture(inputValue) {
+  changeAvatarForm.renderLoading(true);
+
+  api
+    .patchProfileAvatar({ link: inputValue.link })
+    .then((res) => {
+      avatar.src = res.avatar;
+    })
+    .then(() => {
+      this.close();
+    })
+    .catch((err) => {
+      console.error(err);
+    })
+    .finally(() => {
+      changeAvatarForm.renderLoading(false);
+    });
+}
+
+const changeAvatarForm = new PopupWithForm(
+  sendAvatarPicture,
+  "#update-avatar-popup",
+  config.submitButtonSelector,
+);
+
+changeAvatarForm.setEventListeners();
+
+const avatarEditIcon = document.querySelector(".profile__image-hover");
+
+function openAvatarForm() {
+  resetFormValidation(changeAvatarForm._form, config);
+  changeAvatarForm.open();
+}
+
+avatarEditIcon.addEventListener("click", openAvatarForm);

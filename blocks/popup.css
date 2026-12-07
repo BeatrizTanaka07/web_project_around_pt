@@ -48,11 +48,11 @@
 .popup__close:hover {
   opacity: 0.6;
 }
-
+/*323*/
 .popup__content {
   max-width: 430px;
   width: 100%;
-  min-height: 323px;
+  min-height: 181px;
   background-color: #fff;
   border-radius: 10px;
   position: relative;
